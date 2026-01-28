@@ -33,9 +33,17 @@ public:
   CudaImage & operator=(const CudaImage &) = delete;
   CudaImage(CudaImage && image) = default;
   CudaImage & operator=(CudaImage &&) = default;
-  CudaImage(const sensor_msgs::msg::Image & source);
+  explicit CudaImage(const sensor_msgs::msg::Image & source);
 
   ~CudaImage();
+
+  /// @brief Get raw pointer to device memory
+  /// @return Pointer to CUDA device memory, or nullptr if not allocated
+  void * get_device_ptr() const { return data.get(); }
+
+  /// @brief Get size of the image data in bytes
+  /// @return Size of image data (height * step)
+  std::size_t get_data_size() const { return height * step; }
 
   CudaUniquePtr<std::uint8_t[]> data;
 };

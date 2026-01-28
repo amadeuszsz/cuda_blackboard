@@ -3,6 +3,7 @@
 
 #include "cuda_blackboard/cuda_image.hpp"
 #include "cuda_blackboard/cuda_pointcloud2.hpp"
+#include "cuda_blackboard/cuda_unique_ptr.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/type_adapter.hpp>
@@ -41,10 +42,10 @@ struct rclcpp::TypeAdapter<cuda_blackboard::CudaImage, sensor_msgs::msg::Image>
     destination.step = source.step;
     destination.is_bigendian = source.is_bigendian;
 
-    cudaMalloc(
-      reinterpret_cast<void **>(&destination.data), source.height * source.step * sizeof(uint8_t));
+    const std::size_t data_size = source.height * source.step;
+    destination.data = cuda_blackboard::make_unique<std::uint8_t[]>(data_size);
     cudaMemcpy(
-      destination.data.get(), source.data.data(), source.height * source.step * sizeof(uint8_t),
+      destination.data.get(), source.data.data(), data_size * sizeof(uint8_t),
       cudaMemcpyHostToDevice);
   }
 };
@@ -85,12 +86,11 @@ struct rclcpp::TypeAdapter<cuda_blackboard::CudaPointCloud2, sensor_msgs::msg::P
     destination.is_dense = source.is_dense;
 
     RCLCPP_DEBUG(rclcpp::get_logger("CudaPointCloud2"), "Converting from ROS message");
-    cudaMalloc(
-      reinterpret_cast<void **>(&destination.data),
-      source.height * source.width * source.point_step * sizeof(uint8_t));
+    const std::size_t data_size = source.height * source.width * source.point_step;
+    destination.data = cuda_blackboard::make_unique<std::uint8_t[]>(data_size);
     cudaMemcpy(
-      destination.data.get(), source.data.data(),
-      source.height * source.width * source.point_step * sizeof(uint8_t), cudaMemcpyHostToDevice);
+      destination.data.get(), source.data.data(), data_size * sizeof(uint8_t),
+      cudaMemcpyHostToDevice);
   }
 };
 

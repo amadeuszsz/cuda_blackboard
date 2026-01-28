@@ -1,4 +1,4 @@
-// Copyright 2024 Tier IV, Inc.
+// Copyright 2026 Tier IV, Inc.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -47,7 +47,17 @@ void cuda_check_error(const ::cudaError_t e, F && f, N && n)
 
 struct CudaDeleter
 {
-  void operator()(void * p) const { CUDA_BLACKBOARD_CHECK_CUDA_ERROR(::cudaFree(p)); }
+  void operator()(void * p) const
+  {
+    if (p) {
+      const auto err = ::cudaFree(p);
+      // Ignore cudaErrorCudartUnloading - this happens during program shutdown
+      // when static objects are destroyed after CUDA runtime starts unloading
+      if (err != ::cudaSuccess && err != ::cudaErrorCudartUnloading) {
+        CUDA_BLACKBOARD_CHECK_CUDA_ERROR(err);
+      }
+    }
+  }
 };
 template <typename T>
 using CudaUniquePtr = std::unique_ptr<T, CudaDeleter>;
@@ -57,16 +67,18 @@ typename std::enable_if_t<std::is_array<T>::value, CudaUniquePtr<T>> make_unique
   const std::size_t n)
 {
   using U = typename std::remove_extent_t<T>;
-  U * p;
-  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(::cudaMalloc(reinterpret_cast<void **>(&p), sizeof(U) * n));
+  U * p = nullptr;
+  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(
+    ::cudaMalloc(reinterpret_cast<void **>(&p), sizeof(U) * n));  // NOLINT
   return CudaUniquePtr<T>{p};
 }
 
 template <typename T>
 CudaUniquePtr<T> make_unique()
 {
-  T * p;
-  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(::cudaMalloc(reinterpret_cast<void **>(&p), sizeof(T)));
+  T * p = nullptr;
+  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(
+    ::cudaMalloc(reinterpret_cast<void **>(&p), sizeof(T)));  // NOLINT
   return CudaUniquePtr<T>{p};
 }
 
@@ -82,16 +94,18 @@ typename std::enable_if_t<std::is_array<T>::value, HostUniquePtr<T>> make_host_u
   const std::size_t n)
 {
   using U = typename std::remove_extent_t<T>;
-  U * p;
-  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(::cudaMallocHost(reinterpret_cast<void **>(&p), sizeof(U) * n));
+  U * p = nullptr;
+  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(
+    ::cudaMallocHost(reinterpret_cast<void **>(&p), sizeof(U) * n));  // NOLINT
   return HostUniquePtr<T>{p};
 }
 
 template <typename T>
 HostUniquePtr<T> make_host_unique()
 {
-  T * p;
-  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(::cudaMallocHost(reinterpret_cast<void **>(&p), sizeof(T)));
+  T * p = nullptr;
+  CUDA_BLACKBOARD_CHECK_CUDA_ERROR(
+    ::cudaMallocHost(reinterpret_cast<void **>(&p), sizeof(T)));  // NOLINT
   return HostUniquePtr<T>{p};
 }
 

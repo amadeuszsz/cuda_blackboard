@@ -1,7 +1,51 @@
 # cuda_blackboard
 
 The `cuda_blackboard` is a minimalistic implementation of the hardware acceleration in ROS enabled by [REP2007: type adaptation](https://ros.org/reps/rep-2007.html) and [REP2009: type negotiation](https://ros.org/reps/rep-2009.html).
-Although it does not require the use of additional libraries, it requires the use of NVIDIA GPUs and CUDA.
+Although it does not require the use of additional libraries, it requires the use of NVIDIA GPUs and CUDA at runtime.
+
+## Features
+
+- **PIMPL-based Design**: All CUDA dependencies are hidden in the implementation, allowing downstream projects to build without CUDA development headers.
+- **Shared Library**: Ships as a precompiled shared library (`.so`), enabling binary distribution.
+- **Backward Compatible API**: Same publisher/subscriber interface as before.
+- **Zero-copy GPU Communication**: Enables data sharing between ROS nodes without leaving the GPU.
+
+## Building Without CUDA (Downstream Projects)
+
+Projects that depend on `cuda_blackboard` can now be built without CUDA development headers installed:
+
+1. Install the `cuda_blackboard` package (e.g., from a `.deb` package)
+2. Link against `cuda_blackboard` in your `CMakeLists.txt`
+3. Include the public headers - no CUDA headers required!
+
+```cmake
+find_package(cuda_blackboard REQUIRED)
+ament_target_dependencies(your_target cuda_blackboard)
+```
+
+**Note**: CUDA runtime is still required at runtime for the library to function.
+
+## Building the Package
+
+To build the package from source, CUDA is required:
+
+```bash
+colcon build --packages-select cuda_blackboard --cmake-args -DCMAKE_BUILD_TYPE=Release
+```
+
+## Creating Debian Packages
+
+To create `.deb` packages for distribution (amd64/arm64 with CUDA 12.8):
+
+```bash
+# Build with Release configuration
+colcon build --packages-select cuda_blackboard \
+  --cmake-args -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX=/opt/ros/$ROS_DISTRO
+
+# Create the debian package using bloom or custom packaging
+# The library will be in install/cuda_blackboard/lib/libcuda_blackboard.so
+```
 
 ## Introduction
 
@@ -30,10 +74,33 @@ To achieve compatibility, type adaptation and negotiation are also key. When a t
 
 ## API
 
+### CudaUniquePtr
+
+The `CudaUniquePtr` template provides a CUDA-aware smart pointer for device memory management:
+
+```c++
+#include <cuda_blackboard/cuda_unique_ptr.hpp>
+
+// Allocate CUDA device memory
+auto buffer = cuda_blackboard::make_unique<std::uint8_t[]>(1024);
+
+// Access the raw device pointer
+std::uint8_t* device_ptr = buffer.get();
+```
+
 ### Cuda blackboard types
 
-In this package, we define `CudaImage` and `CudaPointCloud2` as new types for hardware acceleration. They subclass their `sensor_msgs::msg::Image` and `sensor_msgs::msg::PointCloud2`, but their data field is a pointer to device memory.
+In this package, we define `CudaImage` and `CudaPointCloud2` as new types for hardware acceleration. They subclass their `sensor_msgs::msg::Image` and `sensor_msgs::msg::PointCloud2`, but their data field is a `CudaUniquePtr<std::uint8_t[]>` pointing to device memory.
 This makes possible to easily convert between traditional and accelerated types under the hood, with minimal changes needed in user code.
+
+```c++
+// Access GPU data via the member
+void* device_ptr = cuda_image.data.get();
+
+// Or use the helper methods:
+void* device_ptr = cuda_image.get_device_ptr();
+std::size_t size = cuda_image.get_data_size();
+```
 
 New types can be easily added by following this pattern.
 
@@ -62,7 +129,7 @@ where `ros_image` is a normal `sensor_msgs::msg::Image` and a constructor is imp
 `CudaBlackboardSubscriber` also works in a similar way to its traditional counterpart:
 
 ```c++
-auto sub = std::make_shared<CudaBlackboardSubscriber<CudaImage>>(*this, "image_raw", false, callback);
+auto sub = std::make_shared<CudaBlackboardSubscriber<CudaImage>>(*this, "image_raw", callback);
 ```
 
 where `callback` follows the signature of a traditional ROS one `std::shared_ptr<const CudaImage> cuda_msg`.

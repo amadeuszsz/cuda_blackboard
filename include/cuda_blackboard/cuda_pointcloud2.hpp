@@ -31,11 +31,19 @@ public:
   CudaPointCloud2(const CudaPointCloud2 & pointcloud);  // This is needed for ROS compliance
   CudaPointCloud2 & operator=(const CudaPointCloud2 &) = delete;
 
-  CudaPointCloud2(CudaPointCloud2 && pointcloud);
-  CudaPointCloud2 & operator=(CudaPointCloud2 &&);
-  CudaPointCloud2(const sensor_msgs::msg::PointCloud2 & source);
+  CudaPointCloud2(CudaPointCloud2 && pointcloud) noexcept;
+  CudaPointCloud2 & operator=(CudaPointCloud2 &&) noexcept;
+  explicit CudaPointCloud2(const sensor_msgs::msg::PointCloud2 & source);
 
   ~CudaPointCloud2();
+
+  /// @brief Get raw pointer to device memory
+  /// @return Pointer to CUDA device memory, or nullptr if not allocated
+  void * get_device_ptr() const { return data.get(); }
+
+  /// @brief Get size of the point cloud data in bytes
+  /// @return Size of point cloud data (height * width * point_step)
+  std::size_t get_data_size() const { return height * width * point_step; }
 
   CudaUniquePtr<std::uint8_t[]> data;
 };

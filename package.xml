@@ -2,11 +2,25 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>cuda_blackboard</name>
-  <version>0.1.0</version>
-  <description>The cuda_blackboard package</description>
+  <version>0.2.0</version>
+  <description>
+    A CUDA-accelerated ROS 2 communication library for zero-copy GPU data sharing.
+
+    Enables efficient data transfer between ROS nodes using GPU memory through
+    type adaptation (REP2007) and type negotiation (REP2009). The library uses
+    a PIMPL-based design to hide CUDA dependencies, allowing downstream projects
+    to build without CUDA development headers while still linking against the
+    precompiled shared library.
+
+    Key features:
+    - Zero-copy GPU data sharing between nodes in the same process
+    - CudaImage and CudaPointCloud2 types for GPU-resident sensor data
+    - Automatic fallback to CPU-based communication with traditional ROS nodes
+    - PIMPL-based CUDA implementation hiding for easy downstream integration
+  </description>
   <maintainer email="kenzo.lobos@tier4.jp">Kenzo Lobos-Tsunekawa</maintainer>
 
-  <license>Apache 2</license>
+  <license>Apache 2.0</license>
   <author>Kenzo Lobos-Tsunekawa</author>
 
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
